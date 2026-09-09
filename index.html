@@ -3,14 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>与AI的睡前故事 - 综合 AI 对话网站</title>
-    <meta name="description" content="与AI的睡前故事：一个综合 AI 对话网站，支持多模型智能聊天、AI 绘图与文字冒险游戏三种模式。纯浏览器运行，无需注册，会话本地保存。">
+    <title>与AI的睡前故事 2｜可控的 AI 对话与本地会话工具</title>
+    <meta name="description" content="与AI的睡前故事 2 是一个无需注册的 AI 对话工具：支持多轮聊天、模型切换，聊天记录本地保存并可导出、归档、导入或清理；在支持的模型上还能按需控制 Prompt Cache。">
+    <meta name="robots" content="index,follow">
+    <link rel="canonical" href="https://ai.tobenot.top/">
 
     <!-- Open Graph 分享预览 -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="与AI的睡前故事 - 综合 AI 对话网站">
-    <meta property="og:description" content="一个综合 AI 对话网站：多模型智能聊天、AI 绘图、文字冒险游戏。纯浏览器运行，无需注册。">
+    <meta property="og:url" content="https://ai.tobenot.top/">
+    <meta property="og:site_name" content="与AI的睡前故事 2">
+    <meta property="og:title" content="与AI的睡前故事 2｜可控的 AI 对话与本地会话工具">
+    <meta property="og:description" content="以 AI 对话为核心：本地保存并自主管理聊天记录，在支持的模型上按需控制 Prompt Cache。无需注册。">
     <meta property="og:image" content="https://ai.tobenot.top/og-image.png">
+    <meta property="og:image:alt" content="与AI的睡前故事 2">
+    <meta property="og:locale" content="zh_CN">
+
+    <!-- X / Twitter 分享预览 -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="与AI的睡前故事 2｜可控的 AI 对话与本地会话工具">
+    <meta name="twitter:description" content="以 AI 对话为核心：本地保存并自主管理聊天记录，在支持的模型上按需控制 Prompt Cache。">
+    <meta name="twitter:image" content="https://ai.tobenot.top/og-image.png">
+
+    <!-- 结构化数据：公开产品信息，不包含用户聊天内容 -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": "https://ai.tobenot.top/#website",
+                "name": "与AI的睡前故事 2",
+                "url": "https://ai.tobenot.top/",
+                "description": "一个以 AI 对话为核心、让用户自主控制本地会话记录与 Prompt Cache 的浏览器工具。"
+            },
+            {
+                "@type": "SoftwareApplication",
+                "@id": "https://ai.tobenot.top/#application",
+                "name": "与AI的睡前故事 2",
+                "url": "https://ai.tobenot.top/",
+                "applicationCategory": "ProductivityApplication",
+                "operatingSystem": "Web",
+                "browserRequirements": "Requires JavaScript",
+                "description": "无需注册的 AI 对话工具，支持多轮聊天、模型切换、本地会话管理，以及在兼容模型上控制 Prompt Cache。",
+                "featureList": "AI 多轮对话, 模型切换, 本地聊天记录导出与归档, 对话记录导入与清理, Prompt Cache 控制, 机制化文字冒险",
+                "author": {
+                    "@type": "Person",
+                    "name": "tobenot",
+                    "url": "https://e.tobenot.top/"
+                }
+            }
+        ]
+    }
+    </script>
 
     <!-- 添加 favicon -->
     <link rel="icon" type="image/svg+xml" href="/logo.svg">
@@ -21,7 +65,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="睡前故事">
+    <meta name="apple-mobile-web-app-title" content="睡前故事 2">
     
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-GDT01X0ZNP"></script>
@@ -33,6 +77,66 @@
     </script>
 </head>
 <body>
+    <!--
+        渐进增强的公开产品介绍：Vue 挂载后由 main.js 移除；若 JavaScript 未加载，
+        爬虫和用户仍能看到产品是什么，不会暴露任何聊天记录。
+    -->
+    <main id="seo-fallback" aria-label="与AI的睡前故事 2 产品介绍">
+        <style>
+            #seo-fallback {
+                min-height: 100vh;
+                box-sizing: border-box;
+                padding: 12vh 24px;
+                background: #f9fafb;
+                color: #1f2937;
+                font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            }
+            #seo-fallback .seo-fallback-inner {
+                max-width: 720px;
+                margin: 0 auto;
+            }
+            #seo-fallback .seo-kicker {
+                margin: 0 0 16px;
+                color: #1e3a5f;
+                font-size: 0.82rem;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+            }
+            #seo-fallback h1 {
+                margin: 0 0 16px;
+                color: #1e3a5f;
+                font-size: clamp(2rem, 6vw, 3.5rem);
+                line-height: 1.15;
+            }
+            #seo-fallback p {
+                max-width: 62ch;
+                margin: 0 0 16px;
+                font-size: 1.05rem;
+                line-height: 1.8;
+            }
+            #seo-fallback ul {
+                max-width: 62ch;
+                margin: 24px 0;
+                padding-left: 1.4em;
+                line-height: 1.9;
+            }
+            #seo-fallback a {
+                color: #2563eb;
+            }
+        </style>
+        <div class="seo-fallback-inner">
+            <p class="seo-kicker">AI 对话 · 本地会话 · 可控缓存</p>
+            <h1>与AI的睡前故事 2</h1>
+            <p>一个把对话主动权交给你的 AI 工具。</p>
+            <p>它以 AI 对话为核心，支持多轮聊天、模型切换和思考过程控制。</p>
+            <ul>
+                <li>聊天记录默认保存在浏览器本地，可随时编辑、分叉、导出、归档、导入或清理。</li>
+                <li>在支持的模型上，可以关闭或选择 5 分钟、1 小时 Prompt Cache，也可以在消息上设置手动缓存断点。</li>
+                <li>无需注册账号；选择自己的 API 服务后即可开始，也支持机制化文字冒险。</li>
+            </ul>
+            <p><a href="https://image.tobenot.top">需要独立的 AI 绘图工具？前往 image.tobenot.top</a></p>
+        </div>
+    </main>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
 </body>

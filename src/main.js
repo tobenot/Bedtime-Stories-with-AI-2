@@ -9,6 +9,9 @@ import { initTheme } from './utils/theme.js'
 import { noAutofillDirective } from './utils/noAutofillDirective.js'
 import { initPwaUpdate } from './utils/pwaUpdate.js'
 
+// 公开产品介绍只作为首屏渐进增强与无 JS fallback；应用挂载前移除，避免与真实 UI 重复。
+document.getElementById('seo-fallback')?.remove()
+
 // 挂载前应用主题，避免暗色模式下首屏闪烁
 initTheme()
 

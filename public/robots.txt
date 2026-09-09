@@ -1,0 +1,5 @@
+# Public product page. No user conversations are exposed for crawling.
+User-agent: *
+Allow: /
+
+Sitemap: https://ai.tobenot.top/sitemap.xml

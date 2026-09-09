@@ -15,9 +15,9 @@ export default defineConfig({
 			injectRegister: null,
 			includeAssets: ['logo.svg', 'apple-touch-icon.png'],
 			manifest: {
-				name: '与AI的睡前故事',
-				short_name: '睡前故事',
-				description: '综合 AI 对话网站，支持多模型智能聊天、AI 绘图与文字冒险游戏。纯浏览器运行，无需注册，会话本地保存。',
+				name: '与AI的睡前故事 2',
+				short_name: '睡前故事 2',
+				description: '无需注册的 AI 对话工具，支持多轮聊天、模型切换、本地会话管理，以及在兼容模型上控制 Prompt Cache。',
 				theme_color: '#1E3A5F',
 				background_color: '#f9fafb',
 				display: 'standalone',
