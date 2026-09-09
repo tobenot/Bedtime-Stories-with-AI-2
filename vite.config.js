@@ -8,6 +8,9 @@ export default defineConfig({
 	plugins: [
 		vue(),
 		VitePWA({
+			strategies: 'injectManifest',
+			srcDir: 'src',
+			filename: 'sw.js',
 			registerType: 'prompt',
 			injectRegister: null,
 			includeAssets: ['logo.svg', 'apple-touch-icon.png'],
@@ -40,10 +43,8 @@ export default defineConfig({
 					},
 				],
 			},
-			workbox: {
+			injectManifest: {
 				globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-				navigateFallback: 'index.html',
-				navigateFallbackDenylist: [/^\/api/],
 			},
 		}),
 	],

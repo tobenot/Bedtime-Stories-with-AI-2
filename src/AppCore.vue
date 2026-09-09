@@ -17,8 +17,15 @@
 
 		<Transition name="pwa-banner">
 			<div v-if="pwaUpdate.available" class="pwa-update-banner" role="alert">
-				<span>✨ 发现新版本，点击刷新体验最新功能</span>
-				<button type="button" class="pwa-update-btn" @click="doPwaRefresh">刷新</button>
+				<span>✨ 发现新版本，点击更新体验最新功能</span>
+				<button
+					type="button"
+					class="pwa-update-btn"
+					:disabled="pwaUpdate.updating"
+					@click="doPwaRefresh"
+				>
+					{{ pwaUpdate.updating ? '更新中…' : '立即更新' }}
+				</button>
 			</div>
 		</Transition>
 
@@ -993,6 +1000,10 @@ export default {
 }
 .pwa-update-btn:hover {
 	opacity: 0.9;
+}
+.pwa-update-btn:disabled {
+	opacity: 0.65;
+	cursor: wait;
 }
 .pwa-banner-enter-active,
 .pwa-banner-leave-active {
