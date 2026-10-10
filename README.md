@@ -37,15 +37,17 @@
 
 ### 环境要求
 
-- Node.js 18+
+- 推荐 Node.js 22 LTS。当前锁定的 Workbox 7.4.1 及 PWA 构建依赖要求 Node.js 20+，不要按 Vite 4 自身的较低要求使用 Node 18。
 - npm 9+
 
 ### 安装与运行
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+首次检出使用已提交的 `package-lock.json` 恢复依赖，不依赖旧机器的 `node_modules`。仅在有意升级依赖时使用 `npm install` 并审阅锁文件变化。
 
 默认使用 Vite 开发服务器（端口 `3000`）。
 
