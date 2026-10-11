@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm install        # install deps (Node 18+, npm 9+)
+npm ci             # restore locked deps (recommended Node 22 LTS; PWA build requires Node 20+, npm 9+)
 npm run dev        # vite dev server on http://localhost:3000
 npm run build      # production build -> dist/
 npm run serve      # preview the build
@@ -76,7 +76,7 @@ GameMode is the most complex mode: mechanism-pack-driven (`src/gamePacks/`, buil
 - **Path alias**: `@` → `./src` (configured in `vite.config.js`). Prefer `@/...` imports.
 - **Build drops `console` and `debugger`** via `esbuild.drop` — `console.log` is dev-only and will not appear in production. Do not rely on console output for production behavior.
 - **localStorage keys** all use the `bs2_` prefix; UI text and comments are in Chinese.
-- **PWA**: enabled via `vite-plugin-pwa` (autoUpdate). Manifest/icons are generated from `public/`.
+- **PWA**: enabled via `vite-plugin-pwa` with `registerType: 'prompt'` and explicit registration in `src/utils/pwaUpdate.js`. Updates wait for the user's refresh action. Manifest/icons come from `public/`.
 - **State persistence keys** added to `store.js` must be added to the `persistKeys` array in `updateState` to survive reloads.
 - **`changelog.js` is one big template literal** - `changelogData` is a single backtick-delimited string. Any inline-code backticks inside it (e.g. `` `@` ``, `` `json_schema` ``) **must be escaped as `` \` ``**, otherwise the first unescaped backtick closes the template early and breaks the build with a parse error. This has bitten us once; when editing changelog entries, match the existing escaped style.
 
