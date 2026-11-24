@@ -63,6 +63,6 @@ self.addEventListener('activate', (event) => {
 
 registerRoute(
 	new NavigationRoute(createHandlerBoundToURL('index.html'), {
-		denylist: [/^\/api/],
+		denylist: [/^\/api/, /^\/onedrive-auth\.html/],
 	}),
 )

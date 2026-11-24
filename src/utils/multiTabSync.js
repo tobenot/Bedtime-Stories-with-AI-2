@@ -12,10 +12,12 @@
 import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from './localStorageSafe.js';
 import { sortChatsByCreatedTime } from './chatData.js';
 
-export const HEARTBEAT_PREFIX = 'bs2_tab_';
+import { spaceSuffix } from '../cloud/space.js';
+
+export const HEARTBEAT_PREFIX = spaceSuffix ? 'bs2_cloudtab'+spaceSuffix+'_' : 'bs2_tab_';
 export const HEARTBEAT_TTL_MS = 15000;
 export const HEARTBEAT_INTERVAL_MS = 5000;
-export const CHANNEL_NAME = 'bs2-multitab';
+export const CHANNEL_NAME = 'bs2-multitab'+spaceSuffix;
 
 export function generateTabId() {
 	return `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

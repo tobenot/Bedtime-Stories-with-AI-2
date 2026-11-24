@@ -270,7 +270,7 @@
 				<section class="settings-section">
 					<div class="section-head">
 						<div class="section-title">数据管理</div>
-						<div class="section-desc">导出、导入与维护对话数据</div>
+						<div class="section-desc">当前空间：{{ cloudSpace ? 'OneDrive（导入后将同步）' : '纯本地' }}</div>
 					</div>
 					<div class="section-body">
 						<div class="setting-item">
@@ -290,7 +290,7 @@
 							<div class="setting-label">导入 / 修复</div>
 							<div class="button-row">
 								<el-button size="small" type="primary" @click="$emit('import-chat-archive', 'merge')">导入存档（合并）</el-button>
-								<el-button size="small" type="danger" plain @click="$emit('import-chat-archive', 'overwrite')">导入存档（覆盖）</el-button>
+								<el-button v-if="!cloudSpace" size="small" type="danger" plain @click="$emit('import-chat-archive', 'overwrite')">导入存档（覆盖）</el-button>
 								<el-button size="small" type="warning" plain @click="$emit('repair-chat-data')">统一修复</el-button>
 							</div>
 						</div>
@@ -305,13 +305,13 @@
 						</div>
 
 						<div class="setting-item">
-							<div class="setting-label">数据迁移</div>
-							<el-button size="small" @click="$emit('force-migrate')">重新尝试获取旧站存档</el-button>
-							<div class="setting-hint">如果您在旧站（tobenot.top/migration-bs2）有存档，点击此按钮可尝试再次无缝获取并合并。</div>
+							<div class="setting-label" v-if="!cloudSpace">数据迁移</div>
+							<el-button v-if="!cloudSpace" size="small" @click="$emit('force-migrate')">重新尝试获取旧站存档</el-button>
+							<div v-if="!cloudSpace" class="setting-hint">如果您在旧站（tobenot.top/migration-bs2）有存档，点击此按钮可尝试再次无缝获取并合并。</div>
 						</div>
 
 						<!-- 危险操作区 -->
-						<div class="danger-zone">
+						<div v-if="!cloudSpace" class="danger-zone">
 							<div class="setting-item-head">
 								<div class="setting-label danger-label">清空对话</div>
 								<span class="setting-status">将删除热区 {{ chatCount }} 条与归档 {{ archiveCount }} 条</span>
@@ -484,6 +484,7 @@
 </template>
 
 <script>
+import { cloudSpace } from '../cloud/space.js';
 import { InfoFilled, ArrowRight, Close } from '@element-plus/icons-vue'
 import {
 	DEFAULT_PRESET_FEATURES,
@@ -516,6 +517,7 @@ function createEmptyCustomPresetForm() {
 
 export default {
 	name: 'SettingsDrawer',
+    setup(){return {cloudSpace}},
 	components: { InfoFilled, ArrowRight, Close, SecretTextInput, AffiliateLink },
 
 	props: {

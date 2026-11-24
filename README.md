@@ -33,6 +33,12 @@
 - 状态系统：状态快照、回退、分支恢复
 - 运行日志系统：Debug/Info/Warn/Error 分级
 
+## OneDrive 对话空间
+
+侧栏可以在「纯本地」和「OneDrive」间切换。本地历史不会随连接上传。需要复制一段旧对话时，先导出，在另一空间手动合并导入。两份记录各自独立。云图标可查看进度或重试。断开账号保留云盘内容和设备缓存，共用设备请使用独立浏览器资料。
+
+站点维护者只需注册一次：在 Microsoft Entra 的「应用注册」创建支持个人微软账号的应用，添加 **Single-page application (SPA)** 回调 `https://ai.tobenot.top/onedrive-auth.html`。Microsoft Graph 使用 **委托权限** `Files.ReadWrite.AppFolder`。不要创建客户端密钥。把公开的 Application (client) ID 写入 `src/config/onedrive.json` 的 `clientId` 并按正常流程发布。生产未配置时，连接入口会解释原因，不从用户索取开发参数。开发环境要在同一应用登记本机来源的 `/onedrive-auth.html` 回调。
+
 ## 快速开始
 
 ### 环境要求

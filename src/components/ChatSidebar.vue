@@ -2,6 +2,7 @@
 	<div>
 		<div class="sidebar w-96 flex flex-col h-full" :class="modelValue ? 'hidden md:flex' : 'hidden'">
 			<div class="sidebar-header p-4 border-b flex-shrink-0">
+				<SpacePicker @choose="$emit('choose-space',$event)" @disconnect="$emit('disconnect-space')" />
 				<el-button class="btn-primary w-full mb-3" @click="$emit('create-new-chat')">
 					<el-icon><Plus /></el-icon> 新对话
 				</el-button>
@@ -101,6 +102,7 @@
 
 		<div class="sidebar fixed left-0 w-96 bg-gray-50 border-r flex flex-col md:hidden z-50 top-16 bottom-0" v-show="modelValue">
 			<div class="sidebar-header p-4 border-b flex-shrink-0">
+				<SpacePicker @choose="$emit('choose-space',$event)" @disconnect="$emit('disconnect-space')" />
 				<el-button class="btn-primary w-full mb-3" @click="handleCreateMobile">
 					<el-icon><Plus /></el-icon> 新对话
 				</el-button>
@@ -203,6 +205,7 @@
 
 <script>
 import { Plus, Collection, Search, ArrowRight } from '@element-plus/icons-vue'
+import SpacePicker from './SpacePicker.vue'
 import ChatItem from './ChatItem.vue'
 import VirtualList from './VirtualList.vue'
 
@@ -212,6 +215,7 @@ const ARCHIVE_ITEM_HEIGHT = 40
 export default {
 	name: 'ChatSidebar',
 	components: {
+		SpacePicker,
 		ChatItem,
 		VirtualList,
 		Plus,
@@ -226,7 +230,7 @@ export default {
 		archiveIndex: { type: Array, default: () => [] }
 	},
 	emits: [
-		'create-new-chat', 'switch-chat', 'delete-chat', 'update-title',
+		'choose-space','disconnect-space','create-new-chat', 'switch-chat', 'delete-chat', 'update-title',
 		'open-external-link', 'update:modelValue',
 		'archive-chat', 'restore-chat', 'delete-archived-chat'
 	],

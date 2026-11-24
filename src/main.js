@@ -21,4 +21,17 @@ initPwaUpdate()
 const app = createApp(AppCore)
 app.directive('no-autofill', noAutofillDirective)
 
-app.use(ElementPlus).mount('#app') 
+import { cloudSpace, spaceSuffix, selectSpace } from './cloud/space.js'
+
+function showOtherTab(message){
+  const root=document.getElementById('app');const note=document.createElement('p');note.textContent=message;
+  const local=document.createElement('button');local.textContent='打开纯本地空间';local.onclick=()=>selectSpace(null);
+  const retry=document.createElement('button');retry.textContent='重试';retry.onclick=()=>location.reload();root.replaceChildren(note,local,retry)
+}
+function mount(){app.use(ElementPlus).mount('#app')}
+if(!cloudSpace)mount()
+else if(!navigator.locks)showOtherTab('当前浏览器缺少安全同步所需的标签页锁，请使用新版浏览器。')
+else navigator.locks.request('bs2-cloud-editor'+spaceSuffix,{ifAvailable:true},async lock=>{
+  if(!lock){showOtherTab('此 OneDrive 空间已在另一个标签页打开。关闭它后可在这里继续。');return}
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});mount();await new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
+}).catch(()=>showOtherTab('云空间暂时无法打开，请重试。'))

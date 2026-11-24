@@ -1,3 +1,5 @@
+import { cloudSpace, spaceSuffix } from '../cloud/space.js';
+import { cloudStorage } from '../cloud/cache.js';
 import { safeGetLocalStorage, safeRemoveLocalStorage } from './localStorageSafe.js';
 
 const CHAT_DB_NAME = 'bs2-chat-db';
@@ -111,7 +113,7 @@ async function removeValuesFromIndexedDb() {
 	await txDonePromise(tx);
 }
 
-export async function loadChatStorageData() {
+async function localLoadChatStorageData() {
 	let canAccessIndexedDb = true;
 	try {
 		const indexed = await getValuesFromIndexedDb();
@@ -161,12 +163,12 @@ export async function loadChatStorageData() {
 	};
 }
 
-export async function saveChatStorageData(savedHistory, savedCurrentChatId) {
+async function localSaveChatStorageData(savedHistory, savedCurrentChatId) {
 	await setValuesToIndexedDb(savedHistory, savedCurrentChatId);
 }
 
 /** 读取热区历史原始字符串（供多页签锁内合并用，不涉及 current_chat_id） */
-export async function readHistoryRaw() {
+async function localReadHistoryRaw() {
 	const db = await openDb();
 	const tx = db.transaction(CHAT_STORE_NAME, 'readonly');
 	const store = tx.objectStore(CHAT_STORE_NAME);
@@ -182,12 +184,12 @@ export async function readHistoryRaw() {
  */
 export function withChatLock(task) {
 	if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
-		return navigator.locks.request('bs2-chat-db', task);
+		return navigator.locks.request('bs2-chat-db'+spaceSuffix, task);
 	}
 	return Promise.resolve().then(task);
 }
 
-export async function saveCurrentChatIdStorageData(savedCurrentChatId) {
+async function localSaveCurrentChatIdStorageData(savedCurrentChatId) {
 	const db = await openDb();
 	const tx = db.transaction(CHAT_STORE_NAME, 'readwrite');
 	const store = tx.objectStore(CHAT_STORE_NAME);
@@ -196,7 +198,7 @@ export async function saveCurrentChatIdStorageData(savedCurrentChatId) {
 }
 
 
-export async function clearChatStorageData() {
+async function localClearChatStorageData() {
 	await removeValuesFromIndexedDb();
 }
 
@@ -212,7 +214,7 @@ export async function putArchivedChat(chat) {
 }
 
 /** 读取一条归档对话 */
-export async function getArchivedChat(chatId) {
+async function localGetArchivedChat(chatId) {
 	const db = await openDb();
 	const tx = db.transaction(CHAT_ARCHIVE_STORE_NAME, 'readonly');
 	const store = tx.objectStore(CHAT_ARCHIVE_STORE_NAME);
@@ -231,7 +233,7 @@ export async function deleteArchivedChat(chatId) {
 }
 
 /** 读取全部归档对话（仅用于"导出归档"和"完整备份"，低频） */
-export async function getAllArchivedChats() {
+async function localGetAllArchivedChats() {
 	const db = await openDb();
 	const tx = db.transaction(CHAT_ARCHIVE_STORE_NAME, 'readonly');
 	const store = tx.objectStore(CHAT_ARCHIVE_STORE_NAME);
@@ -243,7 +245,7 @@ export async function getAllArchivedChats() {
 // ── 归档索引 API ──
 
 /** 读取归档索引 */
-export async function loadArchiveIndex() {
+async function localLoadArchiveIndex() {
 	const db = await openDb();
 	const tx = db.transaction(CHAT_STORE_NAME, 'readonly');
 	const store = tx.objectStore(CHAT_STORE_NAME);
@@ -262,7 +264,7 @@ export async function saveArchiveIndex(index) {
 }
 
 /** 原子归档单条对话：同时写入冷区、热区和归档索引 */
-export async function archiveChatStorageData(chat, nextHotHistory, nextCurrentChatId, nextArchiveIndex) {
+async function localArchiveChatStorageData(chat, nextHotHistory, nextCurrentChatId, nextArchiveIndex) {
 	const db = await openDb();
 	const tx = db.transaction([CHAT_STORE_NAME, CHAT_ARCHIVE_STORE_NAME], 'readwrite');
 	const kvStore = tx.objectStore(CHAT_STORE_NAME);
@@ -275,7 +277,7 @@ export async function archiveChatStorageData(chat, nextHotHistory, nextCurrentCh
 }
 
 /** 原子批量归档：同时写入多条冷区、热区和归档索引 */
-export async function archiveChatsStorageData(chats, nextHotHistory, nextCurrentChatId, nextArchiveIndex) {
+async function localArchiveChatsStorageData(chats, nextHotHistory, nextCurrentChatId, nextArchiveIndex) {
 	const db = await openDb();
 	const tx = db.transaction([CHAT_STORE_NAME, CHAT_ARCHIVE_STORE_NAME], 'readwrite');
 	const kvStore = tx.objectStore(CHAT_STORE_NAME);
@@ -292,7 +294,7 @@ export async function archiveChatsStorageData(chats, nextHotHistory, nextCurrent
 }
 
 /** 原子取回对话：从冷区删除并同步写回热区与归档索引 */
-export async function restoreChatFromArchiveStorageData(chatId, hotHistoryWithoutChat, nextCurrentChatId, nextArchiveIndex) {
+async function localRestoreChatFromArchiveStorageData(chatId, hotHistoryWithoutChat, nextCurrentChatId, nextArchiveIndex) {
 	const db = await openDb();
 	const tx = db.transaction([CHAT_STORE_NAME, CHAT_ARCHIVE_STORE_NAME], 'readwrite');
 	const kvStore = tx.objectStore(CHAT_STORE_NAME);
@@ -317,7 +319,7 @@ export async function restoreChatFromArchiveStorageData(chatId, hotHistoryWithou
 }
 
 /** 原子删除归档对话：同时删除冷区记录并更新归档索引 */
-export async function deleteArchivedChatStorageData(chatId, nextArchiveIndex) {
+async function localDeleteArchivedChatStorageData(chatId, nextArchiveIndex) {
 	const db = await openDb();
 	const tx = db.transaction([CHAT_STORE_NAME, CHAT_ARCHIVE_STORE_NAME], 'readwrite');
 	const kvStore = tx.objectStore(CHAT_STORE_NAME);
@@ -332,7 +334,7 @@ export async function deleteArchivedChatStorageData(chatId, nextArchiveIndex) {
  * - 清空 chatArchive store 后逐条写入 archivedChats
  * - 覆盖 kv/chat_history、kv/current_chat_id、kv/archive_index
  */
-export async function replaceAllStorageData({ hotHistory, archivedChats, archiveIndex, currentChatId }) {
+async function localReplaceAllStorageData({ hotHistory, archivedChats, archiveIndex, currentChatId }) {
 	const db = await openDb();
 	const tx = db.transaction([CHAT_STORE_NAME, CHAT_ARCHIVE_STORE_NAME], 'readwrite');
 	const kvStore = tx.objectStore(CHAT_STORE_NAME);
@@ -361,3 +363,16 @@ export async function replaceAllStorageData({ hotHistory, archivedChats, archive
 }
 
 
+export const loadChatStorageData = cloudSpace ? cloudStorage.loadChatStorageData.bind(cloudStorage) : localLoadChatStorageData;
+export const saveChatStorageData = cloudSpace ? cloudStorage.saveChatStorageData.bind(cloudStorage) : localSaveChatStorageData;
+export const readHistoryRaw = cloudSpace ? cloudStorage.readHistoryRaw.bind(cloudStorage) : localReadHistoryRaw;
+export const saveCurrentChatIdStorageData = cloudSpace ? cloudStorage.saveCurrentChatIdStorageData.bind(cloudStorage) : localSaveCurrentChatIdStorageData;
+export const loadArchiveIndex = cloudSpace ? cloudStorage.loadArchiveIndex.bind(cloudStorage) : localLoadArchiveIndex;
+export const getArchivedChat = cloudSpace ? cloudStorage.getArchivedChat.bind(cloudStorage) : localGetArchivedChat;
+export const getAllArchivedChats = cloudSpace ? cloudStorage.getAllArchivedChats.bind(cloudStorage) : localGetAllArchivedChats;
+export const archiveChatsStorageData = cloudSpace ? cloudStorage.archiveChatsStorageData.bind(cloudStorage) : localArchiveChatsStorageData;
+export const archiveChatStorageData = cloudSpace ? cloudStorage.archiveChatStorageData.bind(cloudStorage) : localArchiveChatStorageData;
+export const restoreChatFromArchiveStorageData = cloudSpace ? cloudStorage.restoreChatFromArchiveStorageData.bind(cloudStorage) : localRestoreChatFromArchiveStorageData;
+export const deleteArchivedChatStorageData = cloudSpace ? cloudStorage.deleteArchivedChatStorageData.bind(cloudStorage) : localDeleteArchivedChatStorageData;
+export const replaceAllStorageData = cloudSpace ? cloudStorage.replaceAllStorageData.bind(cloudStorage) : localReplaceAllStorageData;
+export const clearChatStorageData = cloudSpace ? cloudStorage.clearChatStorageData.bind(cloudStorage) : localClearChatStorageData;

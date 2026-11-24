@@ -32,6 +32,8 @@
 		<ChatSidebar
 			v-model="showSidebar"
 			:chat-history="chatHistory"
+			@choose-space="chooseSpace"
+			@disconnect-space="disconnectSpace"
 			:current-chat-id="currentChatId"
 			:archive-index="archiveIndex"
 			@create-new-chat="createNewChat"
@@ -93,7 +95,7 @@
 
 			<div class="plugin-container flex-1 overflow-hidden">
 				<component
-					v-if="currentModeComponent && !isCurrentChatLocked"
+					v-if="currentModeComponent && !isCurrentChatLocked && currentChat"
 					:is="currentModeComponent"
 					:config="modeConfig"
 					:chat="currentChat"
@@ -115,6 +117,7 @@
 					@start-cache-countdown="startCacheCountdown"
 					ref="currentMode"
 				/>
+				<div v-else-if="!currentChat" class="p-4"><el-button @click="createNewChat">新建对话</el-button></div>
 				<div v-else-if="isCurrentChatLocked" class="chat-locked-view">
 					<div class="chat-locked-panel">
 						<div class="chat-locked-title">此对话已锁定</div>
@@ -239,6 +242,9 @@
 </template>
 
 <script>
+import { cloudSpace, selectSpace, forgetSpace } from './cloud/space.js';
+import { cloudStorage } from './cloud/cache.js';
+import { startSync } from './cloud/controller.js';
 import { ChatDotRound, Trophy, Picture } from '@element-plus/icons-vue';
 import { pluginSystem } from '@/core/pluginSystem';
 import { registerAllModes, getAllModes } from '@/modes';
@@ -494,14 +500,14 @@ export default {
 			await this.loadChatHistory();
 		} catch (error) {
 			console.error('[AppCore] 初始化时加载聊天历史失败', error);
-			this.createNewChat();
+            if(!cloudSpace)this.createNewChat();else this.$message.error('云空间缓存未能载入，本机数据已保留');
 		} finally {
 			this.isBootLoading = false;
 			console.log('[AppCore] 启动读档结束，进入主界面');
 		}
 
 		// 多页签协调：复制冲突检测 + 心跳所有权 + 广播实时同步
-		this.initMultiTabSync();
+		if (cloudSpace) startSync(this); else this.initMultiTabSync();
 	},
 	mounted() {
 		window.addEventListener('resize', this.handleResize);
@@ -536,6 +542,26 @@ export default {
 	},
 	methods: {
 		...appCoreMethods,
+        async chooseSpace(next) {
+            if (this.$refs.currentMode?.isLoading) { this.$message.info('请先停止生成或等待回复完成，再切换空间'); return false; }
+            if(this._chatSaveTimer){clearTimeout(this._chatSaveTimer);this._chatSaveTimer=null;}
+            try { await this.tryPersistChatHistory(this.chatHistory); await this._chatStorageQueue; }
+            catch { this.$message.error('本机保存失败，已留在原空间');return false; }
+            selectSpace(next);return true;
+        },
+        async disconnectSpace(){if(await this.chooseSpace(null))forgetSpace()},
+        async refreshCloudView(){
+            const prior=JSON.stringify(this.chatHistory);
+            const [raw,index]=await Promise.all([cloudStorage.readHistoryRaw(),cloudStorage.loadArchiveIndex()]);
+            if(this.$refs.currentMode?.isLoading||this._chatSaveTimer||prior!==JSON.stringify(this.chatHistory)){this._refreshCloudPending=true;return;}
+            this._refreshCloudPending=false;
+            const previous=this.currentChat;const next=JSON.parse(raw).sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0));
+            cloudStorage.remember(next);this.archiveIndex=index;this.chatHistory=next;
+            const chosen=next.find(c=>c.id===this.currentChatId)||next[0];
+            if(!chosen||chosen.id!==previous?.id||JSON.stringify(chosen.protection)!==JSON.stringify(previous?.protection))this.verifiedProtectedChatId=null;
+            if(chosen && (chosen.id!==this.currentChatId||chosen.mode!==this.activeMode))this.switchChat(chosen.id);
+            else if(!chosen)this.currentChatId=null;
+        },
 		doPwaRefresh() {
 			const refresh = pwaUpdateState.refresh;
 			if (typeof refresh === 'function') refresh();
@@ -563,6 +589,7 @@ export default {
 			}
 		},
 		checkAndMigrateLegacyData() {
+			if (cloudSpace) return;
 			const MIGRATION_FLAG_KEY = 'bs2_migration_done';
 			const MIGRATION_ORIGIN = 'https://tobenot.top';
 			const MIGRATION_BRIDGE_URL = 'https://tobenot.top/migration-bs2/recover-data.html';

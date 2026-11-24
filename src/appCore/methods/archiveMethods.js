@@ -1,3 +1,4 @@
+import { cloudSpace } from '../../cloud/space.js';
 import { parseArchiveJson, mergeImportedChats } from '@/utils/archive.js';
 import { normalizeAndRepairChats, sortChatsByCreatedTime } from '@/utils/chatData';
 import { encryptTextWithPassword, decryptTextWithPassword } from '@/utils/secureArchive.js';
@@ -195,6 +196,7 @@ export const archiveMethods = {
 		}
 	},
 	importChatArchive(mode) {
+        if(cloudSpace && mode==='overwrite')return;
 		this.importMode = mode;
 		this.$refs.importFile.click();
 	},

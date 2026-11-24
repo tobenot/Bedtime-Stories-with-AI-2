@@ -428,6 +428,8 @@ export default {
 		},
 		currentPack() {
 			this.packRevision;
+			const stored=this.chat?.metadata?.gameMode?.packDefinition;
+            if(stored?.id===this.activePackId)return stored;
 			return getGamePackById(this.activePackId) || this.allPacks[0] || null;
 		},
 		manualTools() {
@@ -708,7 +710,7 @@ export default {
 			const packId = this.chat?.metadata?.gameMode?.packId;
 
 
-			if (packId && getGamePackById(packId)) {
+			if (packId && (getGamePackById(packId) || this.chat.metadata.gameMode.packDefinition?.id===packId)) {
 				this.activePackId = packId;
 				saveActiveGamePackId(packId);
 			}
@@ -725,6 +727,7 @@ export default {
 			if (!existing || force) {
 				this.chat.metadata.gameMode = {
 					packId: pack.id,
+                    ...(pack.source==='custom'?{packDefinition:JSON.parse(JSON.stringify(pack))}:{}),
 					state: createDefaultGameState(pack),
 					triggerState: {},
 					randomState: {},
@@ -740,6 +743,7 @@ export default {
 				return;
 			}
 			let changed = false;
+            if(pack.source==='custom'&&!existing.packDefinition){existing.packDefinition=JSON.parse(JSON.stringify(pack));changed=true;}
 			if (!existing.state) {
 				existing.state = createDefaultGameState(pack);
 				changed = true;

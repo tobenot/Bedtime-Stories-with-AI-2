@@ -1,3 +1,5 @@
+import { cloudSpace } from '../../cloud/space.js';
+import { cloudStorage } from '../../cloud/cache.js';
 import { pluginSystem } from '@/core/pluginSystem';
 import { MAX_TITLE_LENGTH } from '@/config/constants.js';
 import { createUuid, cloneMessagesWithNewIds, normalizeAndRepairChats, sortChatsByCreatedTime } from '@/utils/chatData';
@@ -83,6 +85,12 @@ export const chatMethods = {
 		}, 300);
 	},
 	async tryPersistChatHistory(historyToSave) {
+        if(cloudSpace){
+            const deleted=[...this.getDeletedChatIds()];const current=this.currentChatId;const stable=JSON.parse(JSON.stringify(historyToSave));
+            await this.enqueueChatStorageTask(()=>cloudStorage.saveHot(stable,current,deleted));
+            for(const id of deleted)this.getDeletedChatIds().delete(id);
+            return;
+        }
 		const currentChatIdToSave = this.currentChatId ? String(this.currentChatId) : null;
 		await this.enqueueChatStorageTask(() =>
 			withChatLock(async () => {
@@ -178,7 +186,7 @@ export const chatMethods = {
 			try {
 				const parsedHistory = JSON.parse(savedHistory);
 				const savedCurrentChatId = storageData.savedCurrentChatId;
-				const repaired = normalizeAndRepairChats(parsedHistory);
+				const repaired = cloudSpace ? {chats:sortChatsByCreatedTime(parsedHistory),idMap:{},changed:false} : normalizeAndRepairChats(parsedHistory);
 				this.chatHistory = repaired.chats;
 				this.syncCurrentChatIdAfterRepair(savedCurrentChatId, repaired.idMap);
 				console.log('[AppCore] 聊天历史加载完成', {
@@ -215,7 +223,7 @@ export const chatMethods = {
 				this.currentChatId = null;
 			}
 		}
-		if (!this.currentChatId) {
+		if (!this.currentChatId && !cloudSpace) {
 			this.createNewChat();
 		}
 		// 加载归档索引（轻量数据，启动时一并加载）
@@ -277,7 +285,7 @@ export const chatMethods = {
 			}
 			this.chatHistory = sortChatsByCreatedTime(this.chatHistory);
 			if (this.chatHistory.length === 0) {
-				this.createNewChat();
+                if(cloudSpace){this.currentChatId=null;this.persistCurrentChatId(null)}else this.createNewChat();
 			} else if (wasCurrent) {
 				this.currentChatId = this.chatHistory[0].id;
 				this.persistCurrentChatId(this.currentChatId);
@@ -290,6 +298,7 @@ export const chatMethods = {
 	},
 	/** 清空热区与归档区全部对话，保留 API 等配置；清空后新建一条空对话 */
 	async clearAllChats() {
+        if(cloudSpace)return;
 		const hotCount = Array.isArray(this.chatHistory) ? this.chatHistory.length : 0;
 		const archiveCount = Array.isArray(this.archiveIndex) ? this.archiveIndex.length : 0;
 		const total = hotCount + archiveCount;
