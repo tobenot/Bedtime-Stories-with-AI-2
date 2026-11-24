@@ -92,7 +92,7 @@ export const configMethods = {
 		this.models = listModelsForPreset(this.activePresetId);
 
 		const savedModel = getSelectedModelForPreset(this.activePresetId);
-		if (savedModel && (this.models.length === 0 || this.models.includes(savedModel))) {
+		if (savedModel) {
 			this.model = savedModel;
 		} else if (this.models.length > 0 && !this.models.includes(this.model)) {
 			this.model = this.models[0];
@@ -113,7 +113,7 @@ export const configMethods = {
 		});
 
 		// 异步拉取远端模型列表（不阻塞 UI，静默更新）
-		this.tryFetchModelsForCurrentPreset();
+		if (preset.isBuiltin && !preset.editableBaseUrl && preset.id !== 'builtin_local') this.tryFetchModelsForCurrentPreset();
 	},
 
 	/**

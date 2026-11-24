@@ -698,7 +698,7 @@ export default {
 		},
 		modelSelectHint() {
 			if (this.currentPreset?.apiKeyRequired === false) {
-				return '本机/免密钥端点：可直接输入该服务支持的模型名，或点上方「从服务器拉取模型」自动获取（本机服务需允许跨域访问 /models）。';
+				return '打开页面不会连接本机模型。点击「从服务器拉取模型」或发送消息时才会连接，浏览器可能询问本机网络访问权限。';
 			}
 			return '可以从列表中选择模型，或者直接输入自定义模型名称。对于自定义API端点，请输入该端点支持的模型名称。';
 		},
