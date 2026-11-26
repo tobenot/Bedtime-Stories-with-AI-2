@@ -270,7 +270,7 @@
 				<section class="settings-section">
 					<div class="section-head">
 						<div class="section-title">数据管理</div>
-						<div class="section-desc">当前空间：{{ cloudSpace ? 'OneDrive（导入后将同步）' : '纯本地' }}</div>
+						<div class="section-desc">当前空间：{{ cloudSpace ? (cloudSpace.provider==='self'?'自建同步':'OneDrive')+'（导入后将同步）' : '纯本地' }}</div>
 					</div>
 					<div class="section-body">
 						<div class="setting-item">

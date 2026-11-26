@@ -4,7 +4,7 @@ let dbPromise
 function database() {
   if(!cloudSpace) throw new Error('未选择云空间')
   if(!dbPromise) dbPromise=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('bs2-onedrive'+spaceSuffix,1)
+    const request=indexedDB.open((cloudSpace.provider==='self'?'bs2-self':'bs2-onedrive')+spaceSuffix,1)
     request.onupgradeneeded=()=>{for(const name of ['chats','meta','kv']) request.result.createObjectStore(name)}
     request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)
   })

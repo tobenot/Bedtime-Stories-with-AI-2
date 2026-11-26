@@ -68,12 +68,19 @@
     <meta name="apple-mobile-web-app-title" content="睡前故事 2">
     
     <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-GDT01X0ZNP"></script>
     <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-GDT01X0ZNP');
+        (() => {
+            if (location.hash.startsWith('#bs2-pair=') || location.hash === '#bs2-connect') return;
+            try { if (localStorage.getItem('bs2_private_sync_enabled') || localStorage.getItem('bs2_known_self_space')) return; } catch { return; }
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function(){window.dataLayer.push(arguments);};
+            window.gtag('js', new Date());
+            window.gtag('config', 'G-GDT01X0ZNP', {page_location: location.origin + location.pathname});
+            const tag = document.createElement('script');
+            tag.async = true;
+            tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-GDT01X0ZNP';
+            document.head.append(tag);
+        })();
     </script>
 </head>
 <body>

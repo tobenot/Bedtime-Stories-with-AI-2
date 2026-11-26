@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { cloudSpace } from './space.js'
+import { selfDrive, readDevice } from './selfSync.js'
 import { openDrive } from './drive.js'
 import * as store from './cache.js'
 import { synchronize } from './synchronize.js'
@@ -23,12 +24,12 @@ export function startSync(vm){
     try{
       await vm._chatStorageQueue
       if(vm._refreshCloudPending)await vm.refreshCloudView()
-      const result=await synchronize(await openDrive(),store,{paused,progress:(done,total)=>Object.assign(syncState,{done,total}),received:()=>vm.refreshCloudView()})
+      const result=await synchronize(cloudSpace.provider==='self'?await selfDrive(await readDevice(cloudSpace)):await openDrive(),store,{paused,progress:(done,total)=>Object.assign(syncState,{done,total}),received:()=>vm.refreshCloudView()})
       again=again||result.again
       if(!again){syncState.last=new Date().toLocaleTimeString();syncState.message='已同步';syncState.waiting=false}
     }catch(e){
       if(e.status===412||e.status===409){again=true;retryAt=Date.now()+2000}
-      else{syncState.message=e.message||'网络暂不可用';syncState.problem=!!(e.status===403||e.status===507||/登录|版本|缺失|未能识别/.test(syncState.message));syncState.waiting=true;retryAt=Date.now()+Math.max(e.retryAfter||10,1)*1000}
+      else{syncState.message=e.message||'网络暂不可用';syncState.problem=!!(e.status===401||e.status===403||e.status===507||/登录|版本|缺失|未能识别/.test(syncState.message));syncState.waiting=true;retryAt=Date.now()+Math.max(e.retryAfter||10,1)*1000}
     }finally{active=false;clearTimeout(slow);syncState.active=false;syncState.slow=false;if(!syncState.problem)queue(again?800:60000)}
   }
   window.addEventListener('bs2-cloud-dirty',()=>{syncState.waiting=true;queue()});window.addEventListener('online',syncNow);window.addEventListener('offline',syncNow);window.addEventListener('focus',syncNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});queue(0)

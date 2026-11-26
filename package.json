@@ -12,6 +12,7 @@
     "highlight.js": "^11.8.0",
     "html2pdf.js": "^0.14.0",
     "markdown-it": "^14.1.0",
+    "qrcode-generator": "1.4.4",
     "vue": "^3.2.0"
   },
   "devDependencies": {

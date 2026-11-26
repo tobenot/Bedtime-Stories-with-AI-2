@@ -29,9 +29,12 @@ function showOtherTab(message){
   const retry=document.createElement('button');retry.textContent='重试';retry.onclick=()=>location.reload();root.replaceChildren(note,local,retry)
 }
 function mount(){app.use(ElementPlus).mount('#app')}
-if(!cloudSpace)mount()
+if(location.hash.startsWith('#bs2-pair=') || location.hash==='#bs2-connect'){
+  const link=location.hash==='#bs2-connect'?location.hash:location.href;history.replaceState(null,'',location.pathname+location.search)
+  import('./components/SelfSpacePanel.vue').then(({default:Panel})=>createApp(Panel,{pairLink:link,onChoose:selectSpace}).mount('#app'))
+} else if(!cloudSpace)mount()
 else if(!navigator.locks)showOtherTab('当前浏览器缺少安全同步所需的标签页锁，请使用新版浏览器。')
 else navigator.locks.request('bs2-cloud-editor'+spaceSuffix,{ifAvailable:true},async lock=>{
-  if(!lock){showOtherTab('此 OneDrive 空间已在另一个标签页打开。关闭它后可在这里继续。');return}
+  if(!lock){showOtherTab('此同步空间已在另一个标签页打开。关闭它后可在这里继续。');return}
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});mount();await new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}));
 }).catch(()=>showOtherTab('云空间暂时无法打开，请重试。'))
