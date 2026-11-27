@@ -2,8 +2,8 @@
 
 一人一实例，部署在用户自己的服务器。先核域名解析、磁盘、端口、现有 HTTPS 代理及运行环境。说明服务名、数据目录、拟开放域名和备份位置，用户确认后再对外开放。不接收 SSH 私钥，不修改现有网站，不在 AI 聊天中读取或输出配对链接和密钥。
 
-1. 检出 Bedtime 网页指定的 Git 提交，进入 `self-hosted-sync/`，运行 `docker compose up -d --build`。端口仅绑定 `127.0.0.1:7341`，命名卷 `space` 存储 SQLite。无 Docker 可选 Node 22.13+ 的 22.x，使用独立非 root 服务账号、专用可写的绝对目录 `SYNC_DATA` 和进程管理器，运行 `node server.mjs`。一个实例只运行一个服务进程。
-2. `curl -fsS http://127.0.0.1:7341/v1/health` 返回 `bedtime-sync`、版本 1。用已有反向代理和证书，把独立 HTTPS 域名转到回环服务。Nginx 放行足够的请求体（如 34 MiB）。Caddy 独立域名示例如下。不要记录认证头或请求正文，不要覆盖现有虚拟主机。网页来源默认只允许 `https://ai.tobenot.top`。如自托管网页，可显式配置 `WEB_ORIGIN`，服务与 pair 命令使用同一值。
+1. 检出 Bedtime 网页指定的 Git 提交，进入 `self-hosted-sync/`，确认宿主机端口空闲后运行 `docker compose up -d --build`。默认仅绑定 `127.0.0.1:7341`。若占用，可在同目录的 `.env` 设置 `SYNC_HOST_PORT=17341`（任选空闲端口），容器内端口仍为 `7341`。命名卷 `space` 存储 SQLite。无 Docker 可选 Node 22.13+ 的 22.x，使用独立非 root 服务账号、专用可写的绝对目录 `SYNC_DATA` 和进程管理器，运行 `node server.mjs`，用 `SYNC_PORT` 改监听端口。一个实例只运行一个服务进程。
+2. `curl -fsS http://127.0.0.1:7341/v1/health` 返回 `bedtime-sync`、版本 1。用已有反向代理和可信证书，把 HTTPS 地址转到回环服务。改过宿主机端口时，健康检查和代理上游都换成实际端口。对外 HTTPS 端口由代理决定，非默认端口写进配对地址，不要直接公开回环服务。Nginx 放行足够的请求体（如 34 MiB）。不要记录认证头或请求正文，不要覆盖现有虚拟主机。网页来源默认只允许 `https://ai.tobenot.top`。如自托管网页，可显式配置 `WEB_ORIGIN`，服务与 pair 命令使用同一值。
 3. 从外部核域名证书、HTTPS 健康页与带 Bedtime Origin 的 POST 预检。由**主人自己**在终端执行 `docker compose exec -T sync node server.mjs pair https://你的同步域名`。原生部署使用同一账号和 `SYNC_DATA` 执行 `node server.mjs pair https://你的同步域名`。AI 不读取输出。主人打开五分钟有效的一次性入口，核对域名并连接。设备在浏览器内生成内容密钥。初始化后再运行只能签发恢复入口，需要原内容恢复密钥。
 4. 已配对设备点「添加设备」，新设备扫码或私下打开链接，核对两端的配对码后在原设备确认。电脑写一条测试对话，手机读到并续写，电脑应读到续写。测试时保留两端不同的纯本地旧对话。
 
