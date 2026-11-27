@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -12,6 +12,7 @@ db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS space(id TEXT PRIMARY KEY, fingerprint TEXT);
  CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, auth TEXT UNIQUE, name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY, kind TEXT, owner TEXT, expires INTEGER, pending TEXT, name TEXT, code TEXT, envelope TEXT);
+ CREATE TABLE IF NOT EXISTS bootstrap(pub TEXT PRIMARY KEY, endpoint TEXT NOT NULL, fingerprint TEXT NOT NULL, expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS probes(device TEXT PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY, op TEXT NOT NULL, zone TEXT NOT NULL, body TEXT NOT NULL);`)
 const stmt = sql => db.prepare(sql)
@@ -42,8 +43,54 @@ function activeTicket(value) {
 function transact(fn) {
   db.exec('BEGIN IMMEDIATE'); try { const result=fn(); db.exec('COMMIT'); return result } catch(e) { db.exec('ROLLBACK'); throw e }
 }
+function syncOrigin(value) {
+  const url=new URL(value)
+  if(url.origin!==value || (url.protocol!=='https:' && !(url.protocol==='http:' && url.hostname==='127.0.0.1'))) throw Error('提供同步 HTTPS 源，不含路径或尾部斜线')
+  return url.origin
+}
+const publicSetupKey = value => text(value,87,/^[A-Za-z0-9_-]{87}$/)
+function setupKey(value) {
+  const bytes=Buffer.from(publicSetupKey(value),'base64url')
+  if(bytes[0]!==4 || bytes.toString('base64url')!==value) fail(400,'开通申请公钥格式错误')
+  try {
+    return createPublicKey({format:'jwk',key:{kty:'EC',crv:'P-256',x:bytes.subarray(1,33).toString('base64url'),y:bytes.subarray(33).toString('base64url')}})
+  } catch { fail(400,'开通申请公钥格式错误') }
+}
+function approveSetup(value, endpoint) {
+  let request
+  try { request=JSON.parse(Buffer.from(text(value,384,/^[A-Za-z0-9_-]+$/),'base64url').toString('utf8')) } catch { fail(400,'开通申请格式错误') }
+  if(request?.v!==1) fail(400,'开通申请版本不受支持')
+  setupKey(request.pub)
+  const fp=fingerprint(request.fingerprint)
+  transact(()=>{
+    if(info().fingerprint) fail(409,'此空间已开通，请从已配对设备添加设备，或使用恢复入口')
+    stmt('DELETE FROM bootstrap').run()
+    stmt("DELETE FROM tickets WHERE kind='init'").run()
+    stmt('INSERT INTO bootstrap VALUES(?,?,?,?)').run(request.pub,endpoint,fp,Date.now()+30*60000)
+  })
+}
+function finishSetup(b) {
+  const pub=publicSetupKey(b.pub), name=text(b.name,64), authHash=fingerprint(b.authHash)
+  const request=stmt('SELECT endpoint,fingerprint FROM bootstrap WHERE pub=? AND expires>?').get(pub,Date.now())
+  if(!request) fail(410,'此浏览器的开通申请尚未批准或已过期，请让部署 AI 批准后再试')
+  const signature=Buffer.from(text(b.signature,86,/^[A-Za-z0-9_-]{86}$/),'base64url')
+  const assertion=Buffer.from(JSON.stringify(['bs2-setup-v1',request.endpoint,pub,authHash,name]))
+  if(!verify('sha256',assertion,{key:setupKey(pub),dsaEncoding:'ieee-p1363'},signature)) fail(403,'请使用最初发出开通申请的浏览器')
+  const space=info()
+  if(space.fingerprint){
+    const device=stmt('SELECT id FROM devices WHERE auth=?').get(authHash)
+    if(space.fingerprint===request.fingerprint && device) return {id:space.id,device:device.id}
+    fail(409,'此空间已开通，请从已配对设备添加设备')
+  }
+  const device=randomUUID()
+  stmt('UPDATE space SET fingerprint=?').run(request.fingerprint)
+  stmt('INSERT INTO devices VALUES(?,?,?)').run(device,authHash,name)
+  stmt("DELETE FROM tickets WHERE kind='init'").run()
+  return {id:space.id,device}
+}
 function handle(path,b,authorization) {
   const auth = authorization?.startsWith('Bearer ') ? hash(opaque(authorization.slice(7))) : null
+  if(path==='/v1/bootstrap') return finishSetup(b)
   if (path === '/v1/claim') {
     const t=activeTicket(b.ticket), name=text(b.name,64), authHash=fingerprint(b.authHash), s=info()
     if (t.kind==='join') {
@@ -52,10 +99,10 @@ function handle(path,b,authorization) {
       stmt('UPDATE tickets SET pending=?, name=?, code=? WHERE hash=?').run(authHash,name,code,t.hash)
       return {id:s.id, code}
     }
+    if(t.kind!=='recover' || !s.fingerprint) fail(410,'首台设备请使用浏览器开通申请')
     const fp=fingerprint(b.fingerprint)
-    if (s.fingerprint && fp!==s.fingerprint) fail(403,'恢复密钥与现有空间不匹配')
+    if(fp!==s.fingerprint) fail(403,'恢复密钥与现有空间不匹配')
     const device=randomUUID()
-    stmt('UPDATE space SET fingerprint=?').run(fp)
     stmt('INSERT INTO devices VALUES(?,?,?)').run(device,authHash,name)
     stmt('DELETE FROM tickets WHERE hash=?').run(t.hash)
     return {id:s.id,device}
@@ -101,10 +148,17 @@ function handle(path,b,authorization) {
   }
   fail(404,'未知接口')
 }
-if(process.argv[2]==='pair') {
-  const endpoint=new URL(process.argv[3]);if(endpoint.origin!==process.argv[3] || (endpoint.protocol!=='https:' && endpoint.hostname!=='127.0.0.1'))throw Error('提供同步 HTTPS 源，不含路径或尾部斜线')
-  const result=transact(()=>{const kind=info().fingerprint?'recover':'init';return {kind,ticket:issue(kind)}})
-  console.log(`${origin}/#bs2-pair=${Buffer.from(JSON.stringify({v:1,server:endpoint.origin,...result})).toString('base64url')}`)
+if(process.argv[2]==='approve-setup') {
+  const endpoint=syncOrigin(process.argv[3])
+  approveSetup(process.argv[4],endpoint)
+  console.log(`${origin}/#bs2-setup=${encodeURIComponent(endpoint)}`)
+} else if(process.argv[2]==='pair') {
+  const endpoint=syncOrigin(process.argv[3])
+  const result=transact(()=>{
+    if(!info().fingerprint) fail(409,'首台设备请使用 approve-setup 批准浏览器开通申请')
+    return {kind:'recover',ticket:issue('recover')}
+  })
+  console.log(`${origin}/#bs2-pair=${Buffer.from(JSON.stringify({v:1,server:endpoint,...result})).toString('base64url')}`)
 } else {
   const server=createServer({requestTimeout:30000,headersTimeout:15000},async(req,res)=>{
     const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}

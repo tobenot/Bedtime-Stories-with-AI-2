@@ -6,7 +6,8 @@ function encode(bytes) {
 }
 function decode(s) {return Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))}
 const random = n=>encode(crypto.getRandomValues(new Uint8Array(n)))
-const digest = async str=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(str)))].map(v=>v.toString(16).padStart(2,'0')).join('')
+const digestBytes = async str=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(str)))
+const digest = async str=>[...await digestBytes(str)].map(v=>v.toString(16).padStart(2,'0')).join('')
 async function aes(secret){return crypto.subtle.importKey('raw',decode(secret),{name:'AES-GCM'},false,['encrypt','decrypt'])}
 async function seal(key,aad,value){const iv=crypto.getRandomValues(new Uint8Array(12));return encode(iv)+'.'+encode(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf8.encode(aad)},key,utf8.encode(JSON.stringify(value)))))}
 async function unseal(key,aad,body){const [iv,data]=body.split('.');return JSON.parse(decodeText.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv),additionalData:utf8.encode(aad)},key,decode(data))))}
@@ -19,6 +20,46 @@ export function parsePair(link){
   const u=new URL(link,location.origin);if(u.origin!==location.origin || !u.hash.startsWith('#bs2-pair='))throw Error('不是当前 Bedtime 的配对入口')
   const v=JSON.parse(decodeText.decode(decode(u.hash.slice(10))));endpoint(v.server)
   if(v.v!==1||!['init','recover','join'].includes(v.kind)||!validKey(v.ticket)||(v.kind==='join'&&!validKey(v.wrap)))throw Error('配对入口格式错误');return v
+}
+const setupSlot={account:'bootstrap',drive:'browser-request'}
+const setupPrefix='#bs2-setup='
+export function parseSetupLink(link){
+  const u=new URL(link,location.origin)
+  if(u.origin!==location.origin || !u.hash.startsWith(setupPrefix))throw Error('不是当前 Bedtime 的开通链接')
+  return endpoint(decodeURIComponent(u.hash.slice(setupPrefix.length)))
+}
+export async function prepareSetup(){
+  let pending=await readDevice(setupSlot)
+  if(!pending){
+    const {publicKey,privateKey}=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify'])
+    const pub=encode(new Uint8Array(await crypto.subtle.exportKey('raw',publicKey)))
+    const candidate={pub,privateKey,seed:random(32),material:random(32)}
+    pending=await vaultOp(setupSlot,'readwrite',(store,key)=>{
+      const read=store.get(key)
+      read.addEventListener('success',()=>{if(!read.result)store.add(candidate,key)})
+      return read
+    })||candidate
+  }
+  return encode(utf8.encode(JSON.stringify({v:1,pub:pending.pub,fingerprint:await digest(pending.material)})))
+}
+export const hasSetupRequest=async()=>!!await readDevice(setupSlot)
+export const clearSetupRequest=()=>vaultOp(setupSlot,'readwrite',(store,key)=>store.delete(key))
+export async function connectSetup(server,name){
+  const pending=await readDevice(setupSlot)
+  if(!pending)throw Error('请用最初复制部署说明的浏览器打开此链接')
+  const {pub,privateKey,seed,material}=pending
+  const token=encode(await digestBytes(JSON.stringify(['bs2-setup-device-v1',server,seed])))
+  const authHash=await digest(token)
+  const payload=JSON.stringify(['bs2-setup-v1',server,pub,authHash,name])
+  const signature=encode(new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,utf8.encode(payload))))
+  await vaultOp({account:server,drive:'bootstrap-recovery'},'readwrite',(store,key)=>store.put(material,key))
+  try {
+    const {id,device}=await post(server,'bootstrap',{pub,authHash,name,signature})
+    return {server,name,token,id,device,material}
+  } catch(e) {
+    if(e.status===401)throw Error('服务器尚未支持此开通方式，请让部署 AI 原位升级后重试')
+    throw e
+  }
 }
 const validKey=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
 export async function beginPair(v,name,recovery){
