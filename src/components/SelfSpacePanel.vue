@@ -1,6 +1,23 @@
 <template>
   <section class="self-panel" :class="{onboarding:pairLink}">
-    <template v-if="pairLink || entering">
+    <template v-if="pairLink==='#bs2-setup'">
+      <h3>让 AI 部署并连接这台设备</h3>
+      <p>把说明发给能管理你服务器的 AI。等它部署并批准申请后，用这个浏览器打开它回给你的链接。说明和返回链接都不含密钥。</p>
+      <button :disabled="!setupInstructions || busy" @click="act(deploy)">复制部署和开通说明</button>
+      <textarea v-if="manual" readonly :value="manual" aria-label="部署和开通说明，请选中复制" />
+      <button @click="cancel">返回</button>
+    </template>
+    <template v-else-if="setupLink">
+      <h3>连接自己的同步空间</h3>
+      <p v-if="setupServer">请核对自己的服务器：<strong>{{ setupServer }}</strong></p>
+      <template v-if="setupReady">
+        <label>本设备名称<input v-model.trim="name" maxlength="64" /></label>
+        <button :disabled="busy || !name" @click="act(claimSetup)">确认并连接</button>
+      </template>
+      <button v-else-if="alreadyConnected" @click="chooseSetup(known)">进入已配对的空间</button>
+      <button @click="cancel">返回</button>
+    </template>
+    <template v-else-if="pairLink || entering">
       <h3>连接自己的同步空间</h3>
       <template v-if="!invitation"><label>一次性配对链接<input type="password" autocomplete="off" v-model="input" /></label><button :disabled="busy" @click="act(inspect)">检查链接</button></template>
       <template v-else>
@@ -26,8 +43,7 @@
     <template v-else>
       <p>把云对话加密存到自己的服务器。纯本地的对话不会上传。</p>
       <button v-if="known" @click="emit('choose',known)">进入已配对的空间</button>
-      <button :disabled="busy" @click="act(deploy)">复制部署说明给我的 AI</button><button @click="openPairPage">连接已有空间</button>
-      <textarea v-if="manual" readonly :value="manual" aria-label="部署说明，请选中复制" />
+      <button @click="openSetupPage">让 AI 部署并连接这台设备</button><button @click="openPairPage">连接已有空间</button>
     </template>
     <p v-if="message" role="status">{{ message }}</p>
   </section>
@@ -37,24 +53,49 @@ import {ref,shallowRef,onBeforeUnmount,onMounted} from 'vue'
 import qrCode from 'qrcode-generator'
 import {cloudSpace as space,knownSelf} from '../cloud/space.js'
 import {syncState as state,syncNow} from '../cloud/controller.js'
-import {parsePair,beginPair,finishPair,binding,rememberDevice,readDevice,stagedRecovery,verifyDevice,inviteDevice,pendingDevice,approveDevice,listDevices,revokeDevice} from '../cloud/selfSync.js'
+import {parsePair,beginPair,finishPair,binding,rememberDevice,readDevice,stagedRecovery,verifyDevice,inviteDevice,pendingDevice,approveDevice,listDevices,revokeDevice,parseSetupLink,prepareSetup,hasSetupRequest,connectSetup,clearSetupRequest} from '../cloud/selfSync.js'
 const props=defineProps({pairLink:String}),emit=defineEmits(['choose'])
 const known=knownSelf(),entering=ref(false),input=ref(''),invitation=shallowRef(null),name=ref('我的设备'),recovery=ref(''),waiting=shallowRef(null),device=shallowRef(null),devices=ref(null),busy=ref(false),message=ref(''),manual=ref(''),qr=ref(''),share=shallowRef(null),candidate=ref(null)
-const instructions='请按 https://github.com/tobenot/Bedtime-Stories-with-AI-2/blob/025d73e627419bc5797271cf88c0c40a42ca69cc/self-hosted-sync/README.md 在我的服务器部署 Bedtime 私人同步。已有实例就复用原服务和数据。后端仅在本机监听，默认 7341，冲突时 Docker 用 SYNC_HOST_PORT，原生部署用 SYNC_PORT。优先复用已有 HTTPS 入口。只有公网 IP 时，按指南配置匹配 IP 的可信证书和自动续期，HTTPS 端口可选，不强占 443。先告诉我实际地址、数据位置和拟放行的端口，新增开放前让我确认。请从外网验健康检查、正式站预检和匿名拒绝，再给我首台设备的配对命令，由我自己执行，不要读取或转发配对链接及密钥。'
+const setupLink=props.pairLink?.startsWith('#bs2-setup='),setupInstructions=ref(''),setupServer=ref(''),setupReady=ref(false),alreadyConnected=ref(false)
+const guide='https://github.com/tobenot/Bedtime-Stories-with-AI-2/blob/65e0a795c1b03860f82a08bd69fcfdb55938dbd1/self-hosted-sync/README.md'
 let timer,disposed=false,generation=0
 function stop(){clearTimeout(timer);generation++}
 function poll(fn){stop();const epoch=generation;const tick=async()=>{if(disposed||epoch!==generation)return;try{await fn()}catch(e){if(epoch===generation){message.value=e.message;stop()}}if(!disposed&&epoch===generation)timer=setTimeout(tick,1600)};timer=setTimeout(tick,500)}
 onBeforeUnmount(()=>{disposed=true;stop()})
 async function act(fn){if(busy.value)return;busy.value=true;message.value='';try{await fn()}catch(e){message.value=e.message||'操作失败，请重试'}finally{busy.value=false}}
 async function inspect(){invitation.value=parsePair(input.value);input.value='';if(invitation.value.kind==='recover')recovery.value=await stagedRecovery(invitation.value.server)||''}
-onMounted(()=>{if(props.pairLink){localStorage.setItem('bs2_private_sync_enabled','1');if(props.pairLink==='#bs2-connect'){entering.value=true;return}input.value=props.pairLink;act(inspect)}})
+onMounted(()=>{
+  if(!props.pairLink)return
+  localStorage.setItem('bs2_private_sync_enabled','1')
+  if(props.pairLink==='#bs2-setup'){
+    act(async()=>{setupInstructions.value=`请按 ${guide} 部署 Bedtime 私人同步，复用已有实例和原数据。新开公网端口前先让我确认。通过外网验收后，以服务账号和原数据目录运行 approve-setup，使用下方浏览器开通申请和实际 HTTPS 地址。把命令输出的普通开通链接发给我。这个流程不用生成旧版一次性配对链接，也不需要我的密钥。\n\n浏览器开通申请：${await prepareSetup()}`})
+    return
+  }
+  if(setupLink){act(async()=>{
+    setupServer.value=parseSetupLink(props.pairLink)
+    alreadyConnected.value=known?.account===setupServer.value&&!!await readDevice(known)
+    if(alreadyConnected.value)return
+    setupReady.value=await hasSetupRequest()
+    if(!setupReady.value)throw Error('请用最初复制部署说明的浏览器打开此链接')
+  });return}
+  if(props.pairLink==='#bs2-connect'){entering.value=true;return}
+  input.value=props.pairLink;act(inspect)
+})
+function openSetupPage(){location.hash='bs2-setup';location.reload()}
 function openPairPage(){location.hash='bs2-connect';location.reload()}
 function cancel(){stop();waiting.value=null;invitation.value=null;input.value='';recovery.value='';message.value='';entering.value=false;if(props.pairLink)location.replace(location.pathname)}
-async function complete(d){stop();await rememberDevice(d);const target=binding(d);localStorage.setItem('bs2_known_self_space',JSON.stringify(target));await verifyDevice(d);emit('choose',target)}
-async function claim(){const p=await beginPair(invitation.value,name.value,recovery.value);recovery.value='';if(!p.v)return complete(p);waiting.value=p;poll(async()=>{const d=await finishPair(p);if(d&&!disposed)await complete(d)})}
+async function complete(d){stop();await rememberDevice(d);await verifyDevice(d);return binding(d)}
+function chooseSetup(target){history.replaceState(null,'',location.pathname+location.search);emit('choose',target)}
+async function claimSetup(){
+  const target=await complete(await connectSetup(setupServer.value,name.value))
+  localStorage.setItem('bs2_known_self_space',JSON.stringify(target))
+  await clearSetupRequest()
+  chooseSetup(target)
+}
+async function claim(){const p=await beginPair(invitation.value,name.value,recovery.value);recovery.value='';if(!p.v)return emit('choose',await complete(p));waiting.value=p;poll(async()=>{const d=await finishPair(p);if(d&&!disposed)emit('choose',await complete(d))})}
 async function current(){return device.value ||= await readDevice(space)}
 async function copy(s,ok){await navigator.clipboard.writeText(s);message.value=ok}
-async function deploy(){try{await copy(instructions,'已复制。发给能管理你服务器的 AI 即可。')}catch{manual.value=instructions;message.value='请选中下面的说明并复制。'}}
+async function deploy(){try{await copy(setupInstructions.value,'已复制。把说明发给能管理你服务器的 AI。')}catch{manual.value=setupInstructions.value;message.value='请选中下面的说明并复制。'}}
 function stopShare(){stop();share.value=null;candidate.value=null;qr.value=''}
 async function startInvite(){stopShare();const d=await current(),i=await inviteDevice(d);share.value=i;const q=qrCode(0,'M');q.addData(i.link);q.make();qr.value=q.createDataURL(3,12);poll(async()=>{candidate.value=await pendingDevice(d,i.v)})}
 async function approve(){await approveDevice(await current(),share.value.v,candidate.value.code);stopShare();message.value='已确认，请在新设备继续。'}

@@ -70,7 +70,7 @@
     <!-- Google tag (gtag.js) -->
     <script>
         (() => {
-            if (location.hash.startsWith('#bs2-pair=') || location.hash === '#bs2-connect') return;
+            if (location.hash.startsWith('#bs2-pair=') || location.hash === '#bs2-connect' || location.hash === '#bs2-setup' || location.hash.startsWith('#bs2-setup=')) return;
             try { if (localStorage.getItem('bs2_private_sync_enabled') || localStorage.getItem('bs2_known_self_space')) return; } catch { return; }
             window.dataLayer = window.dataLayer || [];
             window.gtag = function(){window.dataLayer.push(arguments);};

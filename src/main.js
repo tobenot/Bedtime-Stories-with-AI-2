@@ -29,8 +29,11 @@ function showOtherTab(message){
   const retry=document.createElement('button');retry.textContent='重试';retry.onclick=()=>location.reload();root.replaceChildren(note,local,retry)
 }
 function mount(){app.use(ElementPlus).mount('#app')}
-if(location.hash.startsWith('#bs2-pair=') || location.hash==='#bs2-connect'){
-  const link=location.hash==='#bs2-connect'?location.hash:location.href;history.replaceState(null,'',location.pathname+location.search)
+const setupRoute=hash=>hash==='#bs2-setup'||hash.startsWith('#bs2-setup=')
+window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#bs2-setup='))location.reload()})
+if(location.hash.startsWith('#bs2-pair=') || location.hash==='#bs2-connect' || setupRoute(location.hash)){
+  const hash=location.hash,link=hash.startsWith('#bs2-pair=')?location.href:hash
+  if(!setupRoute(hash))history.replaceState(null,'',location.pathname+location.search)
   import('./components/SelfSpacePanel.vue').then(({default:Panel})=>createApp(Panel,{pairLink:link,onChoose:selectSpace}).mount('#app'))
 } else if(!cloudSpace)mount()
 else if(!navigator.locks)showOtherTab('当前浏览器缺少安全同步所需的标签页锁，请使用新版浏览器。')
