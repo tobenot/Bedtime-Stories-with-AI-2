@@ -40,7 +40,7 @@ import {syncState as state,syncNow} from '../cloud/controller.js'
 import {parsePair,beginPair,finishPair,binding,rememberDevice,readDevice,stagedRecovery,verifyDevice,inviteDevice,pendingDevice,approveDevice,listDevices,revokeDevice} from '../cloud/selfSync.js'
 const props=defineProps({pairLink:String}),emit=defineEmits(['choose'])
 const known=knownSelf(),entering=ref(false),input=ref(''),invitation=shallowRef(null),name=ref('我的设备'),recovery=ref(''),waiting=shallowRef(null),device=shallowRef(null),devices=ref(null),busy=ref(false),message=ref(''),manual=ref(''),qr=ref(''),share=shallowRef(null),candidate=ref(null)
-const instructions='请按 https://github.com/tobenot/Bedtime-Stories-with-AI-2/blob/904ed30212f82c9d88bca0647319557743aaf804/self-hosted-sync/README.md 在我的服务器部署 Bedtime 私人同步，使用该提交的现有服务。先查宿主机端口，默认用 7341，冲突就用 SYNC_HOST_PORT（原生部署用 SYNC_PORT）改为空闲端口，保持仅本机监听。优先复用已有 HTTPS 入口。告诉我实际地址、端口和数据位置，新开公网入口前先让我确认。部署后验证健康检查，给我首台设备的配对命令，由我自己执行，不要读取或转发配对链接及密钥。'
+const instructions='请按 https://github.com/tobenot/Bedtime-Stories-with-AI-2/blob/0c3446503aa0921a0a6c0fab19c0b227858cfca2/self-hosted-sync/README.md 在我的服务器部署 Bedtime 私人同步。内部默认用 7341，冲突就用 SYNC_HOST_PORT（原生部署用 SYNC_PORT）改为空闲端口，保持仅本机监听。优先复用已有 HTTPS 入口，否则选一个已确认空闲的 HTTPS 端口，不限定 443。告诉我实际地址、端口和数据位置，新开公网入口前先让我确认。部署后验证健康检查，给我首台设备的配对命令，由我自己执行，不要读取或转发配对链接及密钥。'
 let timer,disposed=false,generation=0
 function stop(){clearTimeout(timer);generation++}
 function poll(fn){stop();const epoch=generation;const tick=async()=>{if(disposed||epoch!==generation)return;try{await fn()}catch(e){if(epoch===generation){message.value=e.message;stop()}}if(!disposed&&epoch===generation)timer=setTimeout(tick,1600)};timer=setTimeout(tick,500)}
