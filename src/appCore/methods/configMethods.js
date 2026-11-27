@@ -113,7 +113,7 @@ export const configMethods = {
 		});
 
 		// 异步拉取远端模型列表（不阻塞 UI，静默更新）
-		if (preset.isBuiltin && !preset.editableBaseUrl && preset.id !== 'builtin_local') this.tryFetchModelsForCurrentPreset();
+		if (preset.isBuiltin && !preset.editableBaseUrl && preset.id !== 'builtin_local' && !preset.externalModelCatalogUrl) this.tryFetchModelsForCurrentPreset();
 	},
 
 	/**

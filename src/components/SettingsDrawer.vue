@@ -135,6 +135,9 @@
 									:value="item"
 								/>
 							</el-select>
+							<div v-if="currentPreset?.externalModelCatalogUrl" class="button-row fetch-models-row">
+								<el-link :href="currentPreset.externalModelCatalogUrl" type="primary" target="_blank" rel="noopener noreferrer">查看 {{ currentPreset.label }} 官方模型目录 ↗</el-link>
+							</div>
 													<div v-if="canRefreshModels" class="button-row fetch-models-row">
 														<el-button size="small" :loading="refreshingModels" :disabled="!currentPresetRuntimeBaseUrl" @click="refreshModelsForCurrentPreset">
 															🔄 从服务器拉取模型
@@ -694,9 +697,10 @@ export default {
 		},
 		canRefreshModels() {
 			const preset = this.currentPreset;
-			return !!(preset && preset.protocol !== 'gemini' && preset.authMode !== 'password');
+			return !!(preset && !preset.externalModelCatalogUrl && preset.protocol !== 'gemini' && preset.authMode !== 'password');
 		},
 		modelSelectHint() {
+			if (this.currentPreset?.externalModelCatalogUrl) return '下拉框提供常用聊天模型。找不到想用的模型时，从官网复制模型 ID，在上方粘贴后确认即可。';
 			if (this.currentPreset?.apiKeyRequired === false) {
 				return '打开页面不会连接本机模型。点击「从服务器拉取模型」或发送消息时才会连接，浏览器可能询问本机网络访问权限。';
 			}
