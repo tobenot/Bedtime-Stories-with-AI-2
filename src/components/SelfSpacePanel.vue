@@ -1,51 +1,62 @@
 <template>
   <section class="self-panel" :class="{onboarding:pairLink}">
+    <div v-if="pairLink" class="sync-brand">
+
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M6.5 18a4.5 4.5 0 0 1-.8-8.9 6.5 6.5 0 0 1 12.4-.3 4.7 4.7 0 0 1-.5 9.2Z"/></svg>
+      <span>与AI的睡前故事 2 · 自建同步</span>
+    </div>
     <template v-if="pairLink==='#bs2-setup'">
       <h3>让 AI 部署并连接这台设备</h3>
-      <p>把说明发给能管理你服务器的 AI。等它部署并批准申请后，用这个浏览器打开它回给你的链接。说明和返回链接都不含密钥。</p>
-      <button :disabled="!setupInstructions || busy" @click="act(deploy)">复制部署和开通说明</button>
+      <ol class="sync-steps"><li>把部署和开通说明发给能管理你服务器的 AI。</li><li>在同一个浏览器打开 AI 回给你的链接，确认连接。</li></ol>
+      <p class="sync-muted">说明和返回链接都不含密钥。首台连上后，其他设备从「添加设备」扫码加入。</p>
+      <button class="sync-primary" :disabled="!setupInstructions || busy" @click="act(deploy)">复制部署和开通说明</button>
       <textarea v-if="manual" readonly :value="manual" aria-label="部署和开通说明，请选中复制" />
       <button @click="cancel">返回</button>
     </template>
     <template v-else-if="setupLink">
       <h3>连接自己的同步空间</h3>
-      <p v-if="setupServer">请核对自己的服务器：<strong>{{ setupServer }}</strong></p>
+      <p v-if="setupServer" class="sync-note">请核对自己的服务器：<strong>{{ setupServer }}</strong></p>
       <template v-if="setupReady">
         <label>本设备名称<input v-model.trim="name" maxlength="64" /></label>
-        <button :disabled="busy || !name" @click="act(claimSetup)">确认并连接</button>
+        <button class="sync-primary" :disabled="busy || !name" @click="act(claimSetup)">确认并连接</button>
       </template>
-      <button v-else-if="alreadyConnected" @click="chooseSetup(known)">进入已配对的空间</button>
+      <button v-else-if="alreadyConnected" class="sync-primary" @click="chooseSetup(known)">进入已配对的空间</button>
       <button @click="cancel">返回</button>
     </template>
     <template v-else-if="pairLink || entering">
       <h3>连接自己的同步空间</h3>
-      <template v-if="!invitation"><label>一次性配对链接<input type="password" autocomplete="off" v-model="input" /></label><button :disabled="busy" @click="act(inspect)">检查链接</button></template>
+      <template v-if="!invitation"><p>有旧设备时，从旧设备的「添加设备」扫码或复制链接。没有旧设备时，请准备服务器生成的恢复链接和你保存的恢复密钥。</p><label>一次性配对或恢复链接<input type="password" autocomplete="off" v-model="input" /></label><button class="sync-primary" :disabled="busy || !input.trim()" @click="act(inspect)">检查链接</button></template>
       <template v-else>
-        <p>请核对自己的服务器：<strong>{{ invitation.server }}</strong></p>
+        <p class="sync-note">请核对自己的服务器：<strong>{{ invitation.server }}</strong></p>
         <label v-if="!waiting">本设备名称<input v-model.trim="name" maxlength="64" /></label>
         <label v-if="invitation.kind==='recover'">空间恢复密钥<input type="password" autocomplete="off" v-model.trim="recovery" /></label>
         <p v-if="invitation.kind==='init'">密钥由此浏览器生成。只同步自建空间里的对话，纯本地历史与模型密钥不会上传。</p>
         <p v-if="waiting">请在原设备确认配对码 <strong>{{ waiting.code }}</strong>，此页会自动连接。</p>
-        <button v-else :disabled="busy || !name" @click="act(claim)">确认并连接</button>
+        <button v-else class="sync-primary" :disabled="busy || !name || (invitation.kind==='recover' && !recovery)" @click="act(claim)">确认并连接</button>
       </template>
       <button @click="cancel">返回</button>
     </template>
     <template v-else-if="space?.provider==='self'">
-      <span>{{ space.label }}</span>
+      <h3>{{ space.label }}</h3>
       <p role="status">{{ state.message }}<template v-if="state.active && state.total"> · {{ state.done }}/{{ state.total }}</template><template v-if="state.last && !state.active"> · {{ state.last }}</template></p>
-      <button @click="syncNow">立即同步</button><button :disabled="busy" @click="act(startInvite)">添加设备</button><button :disabled="busy" @click="act(showDevices)">管理设备</button>
-      <div v-if="share"><p>请用新设备扫码，或私下发送一次性链接。五分钟有效。</p><img v-if="qr" :src="qr" alt="添加设备的配对二维码" /><button @click="act(()=>copy(share.link,'已复制配对链接'))">复制配对链接</button>
+      <div class="sync-actions"><button @click="syncNow">立即同步</button><button class="sync-primary" :disabled="busy" @click="act(startInvite)">添加设备</button><button :disabled="busy" @click="act(showDevices)">管理设备</button></div>
+      <p class="sync-muted">新设备需要由已配对的设备确认。请在「管理设备」保存恢复密钥，以免丢失所有设备后无法解密。</p>
+      <div v-if="share" class="sync-note"><p>请用新设备扫码，或私下发送一次性链接。五分钟有效。</p><img v-if="qr" class="sync-qr" :src="qr" alt="添加设备的配对二维码" /><button @click="act(()=>copy(share.link,'已复制配对链接'))">复制配对链接</button>
         <p v-if="candidate?.code">新设备「{{ candidate.name }}」显示的配对码是 <b>{{ candidate.code }}</b> 吗？</p><button v-if="candidate?.code" :disabled="busy" @click="act(approve)">号码一致，允许连接</button><button @click="stopShare">收起</button>
       </div>
-      <div v-if="devices"><p v-for="d in devices" :key="d.id">{{ d.name }} <span v-if="d.id===device?.device">（本机）</span><button v-else :disabled="busy" @click="act(()=>revoke(d))">撤销</button></p>
-        <button @click="act(copyRecovery)">复制恢复密钥</button><p>请另存到密码管理器。所有设备都丢失时，需要它解密。</p></div>
+      <div v-if="devices" class="sync-note"><p v-for="d in devices" :key="d.id">{{ d.name }} <span v-if="d.id===device?.device">（本机）</span><button v-else :disabled="busy" @click="act(()=>revoke(d))">撤销</button></p>
+        <button @click="act(copyRecovery)">复制恢复密钥</button><p>存进密码管理器。没有旧设备时，用服务器生成的恢复链接加上这把密钥，即可找回原空间。</p></div>
     </template>
     <template v-else>
-      <p>把云对话加密存到自己的服务器。纯本地的对话不会上传。</p>
-      <button v-if="known" @click="emit('choose',known)">进入已配对的空间</button>
-      <button @click="openSetupPage">让 AI 部署并连接这台设备</button><button @click="openPairPage">连接已有空间</button>
+      <h3>自建同步</h3>
+      <p>对话在设备上加密后再同步。服务器地址只负责找到空间，新设备还需要配对。纯本地的对话不会上传。</p>
+      <div class="sync-actions">
+        <button v-if="known" class="sync-primary" @click="emit('choose',known)">进入已配对的空间</button>
+        <button v-else class="sync-primary" @click="openSetupPage">开通首台设备</button>
+        <button @click="openPairPage">添加或恢复设备</button>
+      </div>
     </template>
-    <p v-if="message" role="status">{{ message }}</p>
+    <p v-if="message" class="sync-note" role="status">{{ message }}</p>
   </section>
 </template>
 <script setup>
@@ -104,5 +115,24 @@ async function revoke(d){if(!window.confirm('撤销「'+d.name+'」之后的同�
 async function copyRecovery(){await copy((await current()).material,'恢复密钥已复制，请保存到自己的密码管理器，不要发给 AI。')}
 </script>
 <style scoped>
-.self-panel{overflow-wrap:anywhere}.self-panel.onboarding{margin:8vh auto;padding:1.5rem;max-width:28rem;color:var(--el-text-color-primary);background:var(--el-bg-color)}.self-panel h3{font-size:1rem;font-weight:600}.self-panel p{margin:.35rem 0}.self-panel button{font-size:inherit;color:inherit;text-decoration:underline;padding:.3rem .45rem}.self-panel label{display:block;margin:.6rem 0}.self-panel input,.self-panel textarea{display:block;width:100%;padding:.35rem;border:1px solid var(--el-border-color);background:var(--el-bg-color);color:inherit;border-radius:.35rem}.self-panel img{max-width:100%;width:11rem;margin:.4rem auto}.self-panel button:disabled{opacity:.55}
+.self-panel{overflow-wrap:anywhere;color:var(--text-main);line-height:1.55}
+.self-panel.onboarding{width:min(30rem,calc(100% - 2rem));margin:clamp(1rem,8vh,4rem) auto;padding:clamp(1rem,5vw,2rem);border:1px solid var(--border-color);border-radius:1rem;background:var(--bg-card);box-shadow:var(--el-box-shadow-light)}
+.sync-brand{display:flex;align-items:center;gap:.55rem;margin-bottom:1rem;color:var(--text-secondary);font-size:.8rem;font-weight:600}
+.sync-brand svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.6}
+.self-panel h3{margin:0 0 .45rem;font-size:1rem;font-weight:650;color:var(--text-strong)}
+.onboarding h3{font-size:1.4rem;line-height:1.25;margin-bottom:.85rem}
+.self-panel p,.sync-steps{margin:.5rem 0}.sync-steps{padding-inline-start:1.3em;list-style:decimal}.sync-steps li+li{margin-top:.25rem}
+.sync-muted{color:var(--text-secondary)}
+.sync-actions{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem}
+.self-panel button{font:inherit;font-weight:600;color:var(--text-main);border:1px solid var(--border-color);border-radius:.5rem;background:var(--bg-subtle);padding:.28rem .5rem;text-decoration:none}
+.onboarding button{min-height:2.65rem;margin:.45rem .4rem 0 0;padding:.45rem .8rem}
+.self-panel button:hover:not(:disabled){background:var(--bg-elevated)}
+.self-panel button.sync-primary{color:var(--el-color-primary-dark-2);background:var(--el-color-primary-light-9);border-color:var(--el-color-primary-light-5)}
+.self-panel button.sync-primary:hover:not(:disabled){background:var(--el-color-primary-light-8)}
+.self-panel button:disabled{opacity:.55;cursor:not-allowed}
+.self-panel :is(button,input,textarea):focus-visible{outline:2px solid var(--el-color-primary);outline-offset:2px}
+.self-panel label{display:block;margin:.75rem 0}.self-panel input,.self-panel textarea{display:block;width:100%;margin-top:.25rem;padding:.5rem;border:1px solid var(--border-color-strong);background:var(--bg-input);color:inherit;border-radius:.5rem;font:inherit}
+.self-panel textarea{min-height:7rem;resize:vertical}
+.self-panel .sync-note{margin-top:.65rem;padding:.55rem .65rem;border:1px solid var(--border-color);background:var(--bg-subtle);border-radius:.55rem}
+.sync-qr{display:block;max-width:100%;width:11rem;margin:.5rem auto;border-radius:.5rem}
 </style>
